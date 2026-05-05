@@ -1,0 +1,166 @@
+/* Age Gate Banner Styles */
+
+html.ps-agegate-active,
+html.ps-agegate-active body {
+    overflow: hidden !important;
+    height: 100% !important;
+}
+
+.ps-agegate-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background-color: var(--agegate-bg, #000);
+    /* opacity is applied via a separate ::before layer so the modal stays solid */
+}
+
+.ps-agegate-overlay::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: var(--agegate-bg, #000);
+    opacity: var(--agegate-opacity, 0.85);
+    z-index: -1;
+}
+
+/* Backdrop blur on modern browsers */
+@supports (backdrop-filter: blur(4px)) {
+    .ps-agegate-overlay::before {
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+    }
+}
+
+.ps-agegate-modal {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    background-color: var(--agegate-modal-bg, #fff);
+    color: var(--agegate-text-color, #222);
+    border-radius: 12px;
+    padding: 40px 32px 32px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    animation: ps-agegate-in 0.35s ease-out;
+}
+
+@keyframes ps-agegate-in {
+    from {
+        opacity: 0;
+        transform: translateY(20px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.ps-agegate-logo {
+    margin-bottom: 16px;
+}
+
+.ps-agegate-logo img {
+    max-height: 60px;
+    max-width: 100%;
+    height: auto;
+    width: auto;
+}
+
+.ps-agegate-age-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    border: 3px solid var(--agegate-confirm-color, #2fb5d2);
+    color: var(--agegate-confirm-color, #2fb5d2);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    margin: 0 auto 20px;
+}
+
+.ps-agegate-title {
+    margin: 0 0 12px;
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--agegate-text-color, #222);
+}
+
+.ps-agegate-message {
+    margin: 0 0 28px;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--agegate-text-color, #222);
+    opacity: 0.85;
+}
+
+.ps-agegate-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ps-agegate-btn {
+    display: inline-block;
+    width: 100%;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    font-family: inherit;
+}
+
+.ps-agegate-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.ps-agegate-btn:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.ps-agegate-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.ps-agegate-btn-confirm {
+    background-color: var(--agegate-confirm-color, #2fb5d2);
+    color: #fff;
+}
+
+.ps-agegate-btn-deny {
+    background-color: var(--agegate-deny-color, #ccc);
+    color: #333;
+}
+
+/* Small screens */
+@media (max-width: 480px) {
+    .ps-agegate-modal {
+        padding: 32px 20px 24px;
+        border-radius: 10px;
+    }
+
+    .ps-agegate-title {
+        font-size: 20px;
+    }
+
+    .ps-agegate-message {
+        font-size: 14px;
+    }
+
+    .ps-agegate-age-badge {
+        width: 70px;
+        height: 70px;
+        font-size: 22px;
+    }
+}

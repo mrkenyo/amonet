@@ -1,0 +1,65 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: amonet_app
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www/html
+      - ./docker/php.ini:/usr/local/etc/php/conf.d/zz-prestashop.ini:ro
+      - ./docker/vhost.conf:/etc/apache2/sites-available/000-default.conf:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - amonet
+
+  db:
+    image: mariadb:10.11
+    container_name: amonet_db
+    restart: unless-stopped
+    command: ["--max_allowed_packet=256M"]
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: amonet
+      MARIADB_USER: myamoneter24
+      MARIADB_PASSWORD: perpoz-2qyhgi-vomjAq
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mariadb.cnf:/etc/mysql/conf.d/zz-prestashop.cnf:ro
+      - ./docker/dumps:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - amonet
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: amonet_pma
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 1024M
+      MEMORY_LIMIT: 1024M
+    depends_on:
+      - db
+    networks:
+      - amonet
+
+volumes:
+  db_data:
+
+networks:
+  amonet:
+    driver: bridge

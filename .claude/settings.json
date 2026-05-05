@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker compose:*)",
+      "Bash(docker ps:*)",
+      "Bash(docker logs:*)",
+      "Bash(docker exec amonet_app:*)",
+      "Bash(docker exec amonet_db:*)",
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "Bash(grep:*)",
+      "Bash(rg:*)",
+      "Bash(find:*)",
+      "Bash(php:*)",
+      "Bash(composer:*)",
+      "Bash(zip:*)",
+      "Bash(unzip:*)",
+      "Read(//Users/bobafett/Desktop/Amonet/**)",
+      "Edit(//Users/bobafett/Desktop/Amonet/**)",
+      "Write(//Users/bobafett/Desktop/Amonet/**)"
+    ],
+    "deny": [
+      "Bash(rm -rf /:*)",
+      "Bash(docker compose down -v:*)",
+      "Read(//Users/bobafett/Desktop/Amonet/.env)",
+      "Read(//Users/bobafett/Desktop/Amonet/var/logs/**)"
+    ]
+  }
+}

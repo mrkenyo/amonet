@@ -1,0 +1,10 @@
+.git
+.gitignore
+.DS_Store
+node_modules
+docker/dumps
+var/cache/*
+var/logs/*
+var/sessions/*
+cache/smarty/cache/*
+cache/smarty/compile/*

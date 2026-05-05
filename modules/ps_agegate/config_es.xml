@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<module>
+    <name>ps_agegate</name>
+    <displayName><![CDATA[Age Verification Gate]]></displayName>
+    <version><![CDATA[1.0.1]]></version>
+    <description><![CDATA[Displays a configurable age confirmation banner. Visitors must confirm they are of legal age to enter the site. Confirmation is stored in session for 7 days.]]></description>
+    <author><![CDATA[Tomeu Marque&ntilde;o]]></author>
+    <tab><![CDATA[front_office_features]]></tab>
+	<confirmUninstall><![CDATA[¿Estás seguro que quieres desinstalar este módulo?]]></confirmUninstall>
+    <is_configurable>1</is_configurable>
+    <need_instance>0</need_instance>
+</module>

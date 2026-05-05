@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<module>
+    <name>eucookielaw</name>
+    <displayName><![CDATA[EU Cookie Law Compliance]]></displayName>
+    <version><![CDATA[1.0.0]]></version>
+    <description><![CDATA[Compleix amb la normativa europea RGPD i ePrivacy: banner de consentiment, gestió de categories de cookies i bloqueig de scripts fins al consentiment.]]></description>
+    <author><![CDATA[Bartomeu]]></author>
+    <tab><![CDATA[administration]]></tab>
+    <confirmUninstall>Esteu segur que voleu desinstal·lar el mòdul?</confirmUninstall>
+    <is_configurable>1</is_configurable>
+    <need_instance>0</need_instance>
+    <limited_countries></limited_countries>
+</module>
