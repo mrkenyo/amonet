@@ -1,6 +1,7 @@
 {**
  * amonet · Diario template — Tomeu Marqueño
  *}
+{if $amn_dia_articles|@count}
 <section class="amn-diario">
   <div class="amn-titlebar">
     <div>
@@ -12,13 +13,20 @@
   <div class="amn-grid-3">
     {foreach from=$amn_dia_articles item=a}
       <a class="amn-diario__card" href="{$a.url}" style="text-decoration:none;color:inherit">
-        <div class="media media-{$a.tone}" style="aspect-ratio:3/2">
-          <div class="label">JOURNAL · {$a.cat|upper|escape:'html':'UTF-8'}</div>
-        </div>
-        <div class="eyebrow">{$a.cat|escape:'html':'UTF-8'} · {$a.read|escape:'html':'UTF-8'} {l s='read' d='Shop.Theme.Catalog'}</div>
+        {if $a.image_url}
+          <div style="aspect-ratio:3/2;overflow:hidden;position:relative">
+            <img src="{$a.image_url}" alt="{$a.title|escape:'html':'UTF-8'}" style="width:100%;height:100%;object-fit:cover;display:block">
+          </div>
+        {else}
+          <div class="media media-{$a.tone|default:'rose'}" style="aspect-ratio:3/2">
+            <div class="label">JOURNAL · {$a.cat|upper|escape:'html':'UTF-8'}</div>
+          </div>
+        {/if}
+        <div class="eyebrow">{$a.cat|escape:'html':'UTF-8'}{if $a.read} · {$a.read|escape:'html':'UTF-8'} {l s='read' d='Shop.Theme.Catalog'}{/if}</div>
         <div class="amn-diario__title">{$a.title|escape:'html':'UTF-8'}</div>
         <span class="amn-diario__more">{l s='Read article' d='Shop.Theme.Catalog'} →</span>
       </a>
     {/foreach}
   </div>
 </section>
+{/if}

@@ -55,6 +55,7 @@ $amonetModules = [
     'amonet_hero',
     'amonet_valuebar',
     'amonet_universes',
+    'amonet_bestsellers',
     'amonet_manifesto',
     'amonet_diario',
     'amonet_reassurance',
@@ -70,11 +71,9 @@ $attachMap = [
         'amonet_hero',
         'amonet_valuebar',
         'amonet_universes',
+        'amonet_bestsellers',
         'amonet_manifesto',
         'amonet_diario',
-    ],
-    'displayHomeHero' => [
-        'amonet_hero',
     ],
     'displayProductAdditionalInfo' => [
         'amonet_reassurance',
@@ -135,31 +134,36 @@ function copyTreeIfMissing(string $src, string $dst, bool $dryRun): bool
         return true;
     }
 
-    $copy = function (string $s, string $d) use (&$copy) {
-        @mkdir($d, 0755, true);
-        $iter = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($s, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::SELF_FIRST
-        );
-        foreach ($iter as $item) {
-            $rel = substr($item->getPathname(), strlen($s) + 1);
-            $target = $d . DIRECTORY_SEPARATOR . $rel;
-            if ($item->isDir()) {
-                @mkdir($target, 0755, true);
-            } else {
-                copy($item->getPathname(), $target);
-                @chmod($target, 0644);
-            }
+    @mkdir($dst, 0755, true);
+    $iter = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($src, RecursiveDirectoryIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::SELF_FIRST
+    );
+    foreach ($iter as $item) {
+        $rel = substr($item->getPathname(), strlen($src) + 1);
+        $target = $dst . DIRECTORY_SEPARATOR . $rel;
+        if ($item->isDir()) {
+            @mkdir($target, 0755, true);
+        } else {
+            copy($item->getPathname(), $target);
+            @chmod($target, 0644);
         }
-    };
-    $copy($src, $dst);
+    }
     info("copied: $src → $dst");
     return true;
 }
 
+function moduleIsInstalled(string $name): bool
+{
+    // PS 9 deprecated Module::isInstalled() — query the module table directly.
+    return (int) Db::getInstance()->getValue(
+        'SELECT id_module FROM ' . _DB_PREFIX_ . 'module WHERE name = "' . pSQL($name) . '"'
+    ) > 0;
+}
+
 function installIfMissing(string $name, bool $dryRun): bool
 {
-    if (Module::isInstalled($name)) {
+    if (moduleIsInstalled($name)) {
         $m = Module::getInstanceByName($name);
         if ($m && !(int) $m->active) {
             if ($dryRun) {
@@ -182,9 +186,20 @@ function installIfMissing(string $name, bool $dryRun): bool
         warn("module dir not found in modules/: $name (run copy step first)");
         return false;
     }
-    if (!$m->install()) {
-        $errors = is_array($m->_errors) ? implode(' | ', $m->_errors) : '';
-        warn("install failed: $name — $errors");
+    try {
+        $ok = $m->install();
+    } catch (Throwable $e) {
+        // PS 9 in CLI sometimes throws "Call to a member function get() on null"
+        // from SymfonyContainer::getInstance() during the post-install lang sync.
+        // The row in {prefix}_module is usually written before the throw, so the
+        // module is effectively registered — step 7b will seed Configuration
+        // defaults that the truncated install() never reached.
+        warn("install threw (CLI quirk, likely benign): $name — " . $e->getMessage());
+        warn("   → defaults will be seeded in step 7b");
+        return false;
+    }
+    if (!$ok) {
+        warn("install returned false: $name (check module install() body)");
         return false;
     }
     info("installed: $name");
@@ -317,7 +332,7 @@ foreach (array_merge($amonetModules, ['ps_agegate']) as $mod) {
 // 3. Disable legacy modules entirely
 step('3 · Disabling legacy modules');
 foreach ($modulesToDisable as $mod) {
-    if (!Module::isInstalled($mod)) {
+    if (!moduleIsInstalled($mod)) {
         info("not installed (skip): $mod");
         continue;
     }
@@ -372,18 +387,121 @@ if ($activate) {
     if ($dryRun) {
         info("would activate theme: $themeName");
     } else {
-        try {
-            $themeManagerBuilder = new PrestaShop\PrestaShop\Adapter\Theme\ThemeManagerBuilder(
-                Context::getContext(),
-                Db::getInstance()
-            );
-            $themeManager = $themeManagerBuilder->build();
-            $themeManager->enable($themeName);
-            info("theme enabled: $themeName");
-        } catch (Throwable $e) {
-            warn("theme activation failed: " . $e->getMessage());
+        // PS 9 stores the active theme name on the shop row itself.
+        // Bypass ThemeManager (its bootstrap is fragile in CLI) and write directly.
+        $idShop = (int) Context::getContext()->shop->id;
+        Db::getInstance()->update(
+            'shop',
+            ['theme_name' => pSQL($themeName)],
+            'id_shop = ' . $idShop
+        );
+        $current = Db::getInstance()->getValue(
+            'SELECT theme_name FROM ' . _DB_PREFIX_ . 'shop WHERE id_shop = ' . $idShop
+        );
+        if ($current === $themeName) {
+            info("theme enabled: $themeName (shop.theme_name updated)");
+        } else {
+            warn("theme activation may have failed (shop.theme_name = $current)");
             warn("→ activate manually from Back Office → Design → Theme & Logo");
         }
+    }
+}
+
+// 7b. Seed module Configuration defaults
+// PS 9 has a CLI bug where the first parent::install() throws on
+// SymfonyContainer::getInstance()->get(...) before the install body runs its
+// Configuration::updateValue() seeding. The module ends up registered but
+// without defaults. Re-running install() doesn't help (isInstalled() short-circuits).
+// So we seed explicitly here, idempotently (only writes if the key is empty).
+step('7b · Seeding module Configuration defaults (only if empty)');
+if (!$dryRun) {
+    $langs = Language::getLanguages(false);
+    $idLang = (int) Context::getContext()->language->id;
+    $seedLang = function (string $key, string $value, bool $html = true) use ($langs, $idLang) {
+        if (Configuration::get($key, $idLang)) return false;
+        $values = [];
+        foreach ($langs as $l) $values[$l['id_lang']] = $value;
+        Configuration::updateValue($key, $values, $html);
+        return true;
+    };
+    $seed = function (string $key, string $value, bool $html = false) {
+        if (Configuration::get($key)) return false;
+        Configuration::updateValue($key, $value, $html);
+        return true;
+    };
+
+    // amonet_utilitybar
+    $seedLang('AMN_UB_MSG_1', '· ENVÍO DISCRETO en pedidos +60€');
+    $seedLang('AMN_UB_MSG_2', '· Devoluciones gratuitas 30 días');
+    $seedLang('AMN_UB_MSG_3', '· Atención 24/7');
+    $seed('AMN_UB_ENABLED', '1');
+    $seed('AMN_UB_RIGHT_TEXT', 'ES · €');
+
+    // amonet_hero
+    $heroLang = [
+        'AMN_HERO_EYEBROW' => 'Colección Otoño · 2026',
+        'AMN_HERO_TITLE_1' => 'El placer',
+        'AMN_HERO_TITLE_EM' => 'como ritual',
+        'AMN_HERO_TITLE_3' => 'íntimo.',
+        'AMN_HERO_LEDE' => 'Una selección curada de objetos diseñados para reconectar con el cuerpo. Materiales nobles, estética sosegada, envío 100% discreto.',
+        'AMN_HERO_CTA_PRIMARY' => 'Descubrir colección',
+        'AMN_HERO_CTA_SECONDARY' => 'Guía íntima',
+        'AMN_HERO_AWARD' => 'Premio diseño · 2025',
+        'AMN_HERO_FLOAT_TITLE' => 'Vibrador Lila · Silicona',
+        'AMN_HERO_FLOAT_PRICE' => '€89',
+        'AMN_HERO_FLOAT_OLD' => '€110',
+        'AMN_HERO_FLOAT_LABEL' => 'EDITORIAL · CAMPAIGN 03',
+    ];
+    foreach ($heroLang as $k => $v) $seedLang($k, $v);
+    $seed('AMN_HERO_CTA_PRIMARY_URL', '#');
+    $seed('AMN_HERO_CTA_SECONDARY_URL', '#');
+    $seed('AMN_HERO_FLOAT_URL', '#');
+
+    // amonet_universes
+    $seed('AMN_UNIVERSES_CELLS', json_encode([
+        ['title' => 'Para ella', 'count' => 27, 'tone' => 'rose', 'url' => '#'],
+        ['title' => 'Para él',    'count' => 18, 'tone' => 'warm', 'url' => '#'],
+        ['title' => 'Para parejas','count' => 22, 'tone' => 'sand', 'url' => '#'],
+        ['title' => 'Lencería',   'count' => 41, 'tone' => 'rose', 'url' => '#'],
+        ['title' => 'Bienestar',  'count' => 16, 'tone' => 'warm', 'url' => '#'],
+    ]));
+    $seed('AMN_UNIVERSES_TITLE', 'Explora por <em>categoría</em>', true);
+    $seed('AMN_UNIVERSES_EYEBROW', 'Universos');
+
+    // amonet_manifesto
+    $seedLang('AMN_MAN_EYEBROW', 'Manifiesto');
+    $seedLang('AMN_MAN_TITLE', 'Reescribimos el<br>vocabulario del <em>deseo</em>.');
+    $seedLang('AMN_MAN_BODY', 'Creemos que la intimidad no necesita disculparse. Cada objeto en amonet ha sido elegido por su diseño, sus materiales y la ética de quien lo fabrica. Sin tabúes. Sin pudor. Sólo cuidado.');
+    $seed('AMN_MAN_STATS', json_encode([
+        ['n' => '12k', 'l' => 'clientes felices'],
+        ['n' => '98%', 'l' => 'valoración positiva'],
+        ['n' => '100%', 'l' => 'envío discreto'],
+    ]));
+
+    // amonet_diario
+    $seed('AMN_DIA_ARTICLES', json_encode([
+        ['title' => 'Cómo elegir tu primer juguete', 'cat' => 'Guía', 'read' => '6 min', 'tone' => 'rose', 'url' => '#'],
+        ['title' => 'Materiales body-safe: lo que debes saber', 'cat' => 'Bienestar', 'read' => '4 min', 'tone' => 'warm', 'url' => '#'],
+        ['title' => 'Conversaciones íntimas con la sexóloga A. Ríos', 'cat' => 'Entrevista', 'read' => '12 min', 'tone' => 'sand', 'url' => '#'],
+    ]));
+
+    info('configuration seeded');
+}
+
+// 7c. Activate hooks the script registered (PS sometimes leaves them inactive)
+step('7c · Ensuring used hooks are active');
+if (!$dryRun) {
+    $hooksToActivate = array_unique(array_merge(
+        array_keys($attachMap),
+        ['displayTop', 'displayFooter', 'displayLeftColumn']
+    ));
+    foreach ($hooksToActivate as $hookName) {
+        $idHook = (int) Hook::getIdByName($hookName);
+        if ($idHook <= 0) continue;
+        $isActive = (int) Db::getInstance()->getValue('SELECT active FROM ' . _DB_PREFIX_ . 'hook WHERE id_hook = ' . $idHook);
+        if ($isActive === 1) continue;
+        Db::getInstance()->update('hook', ['active' => 1], 'id_hook = ' . $idHook);
+        info("activated hook: $hookName");
     }
 }
 

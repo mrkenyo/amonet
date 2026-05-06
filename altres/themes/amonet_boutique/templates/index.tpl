@@ -7,29 +7,13 @@
 
 {block name='content'}
   <div class="amn-home">
-    {* 01 · Hero (amonet_hero) *}
-    {hook h='displayHomeHero'}
-
-    {* Slider de imagen (ps_imageslider) — fallback si no hay hero custom *}
-    {hook h='displayTopColumn'}
-
-    {* 02 · Value bar (amonet_valuebar) *}
-
-    {* 03 · Universos / categorías (amonet_universes) *}
-    {* 04 · Bestsellers (ps_featuredproducts) *}
-    <section class="amn-section amn-section--soft">
-      <div class="amn-titlebar">
-        <div>
-          <div class="eyebrow eyebrow-accent" style="margin-bottom:10px">{l s='Most loved' d='Shop.Theme.Catalog'}</div>
-          <h2>{l s='Bestsellers' d='Shop.Theme.Catalog'}</h2>
-        </div>
-      </div>
-      {hook h='displayHomeTab'}
-      {hook h='displayHomeTabContent'}
-    </section>
-
-    {* 05 · Manifesto (amonet_manifesto) *}
-    {* 06 · Diario / editorial (amonet_diario) *}
+    {* All home modules render here in order set by hm.position:
+       1 · amonet_hero
+       2 · amonet_valuebar
+       3 · amonet_universes
+       4 · amonet_bestsellers   (real sales-driven)
+       5 · amonet_manifesto
+       6 · amonet_diario        *}
     {hook h='displayHome'}
   </div>
 {/block}

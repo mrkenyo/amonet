@@ -3,7 +3,7 @@
  * Author: Tomeu Marqueño
  *}
 {include file='_partials/head.tpl'}
-<body id="{$page.page_name}" class="{$page.body_classes|escape:'html':'UTF-8'} amn-page amn-page--{$page.page_name|escape:'html':'UTF-8'}">
+<body id="{$page.page_name}" class="{if is_array($page.body_classes)}{foreach from=$page.body_classes key=k item=v}{if $v} {$k|escape:'html':'UTF-8'}{/if}{/foreach}{else}{$page.body_classes|escape:'html':'UTF-8'}{/if} amn-page amn-page--{$page.page_name|escape:'html':'UTF-8'}">
 
 {block name='hook_after_body_opening_tag'}{hook h='displayAfterBodyOpeningTag'}{/block}
 
